@@ -132,10 +132,10 @@ KHook::Return<bool> GU_hearing(const CServerSideClientBase*, CPlayerSlot slot) {
 }
 std::unique_ptr<KHook::Function<bool, const CServerSideClientBase*, CPlayerSlot>> gu_hearing;
 static uint64 g_utilsFrames = 0, g_utilsMessages = 0, g_utilsConvars = 0;
-static_assert(sizeof(INetworkMessageInternal) == 40, "GameUtils requires the 14197 network descriptor");
+static_assert(sizeof(NetMessageInfo_t) == 40, "GameUtils requires the 14201 network descriptor");
 CON_COMMAND_F(utils_status, "GameUtils runtime status (server console only)", FCVAR_GAMEDLL) {
     if (context.GetPlayerSlot().Get() != -1) return;
-    Msg("[GameUtils] version=1.8.7-14197 globals=%d entities=%d events=%d hearing=%d frames=%llu text=%llu convars=%llu\n",
+    Msg("[GameUtils] version=1.8.7-14201 globals=%d entities=%d events=%d hearing=%d frames=%llu text=%llu convars=%llu\n",
         gpGlobals != nullptr, g_pGameEntitySystem != nullptr, gameeventmanager != nullptr, gu_hearing != nullptr,
         g_utilsFrames, g_utilsMessages, g_utilsConvars);
 }
@@ -1551,7 +1551,7 @@ void MenusApi::ClosePlayerMenu(int iSlot)
 
 void ClientPrintFilter(CPlayerBitVec filter, int msg_dest, const char *msg_name, const char *param1, const char *param2, const char *param3, const char *param4)
 {
-	INetworkMessageInternal *netmsg = g_pNetworkMessages->FindNetworkMessagePartial("TextMsg");
+	NetMessageInfo_t *netmsg = g_pNetworkMessages->FindNetworkMessagePartial("TextMsg");
 	if (!netmsg) return;
 	auto *allocated = netmsg->AllocateMessage();
 	if (!allocated) return;
@@ -2185,7 +2185,7 @@ int PlayersApi::FindPlayer(const char* szName)
 
 void PlayersApi::SetConVars(std::vector<int> vPlayers, std::vector<FakeConVar> cvars)
 {
-	INetworkMessageInternal* netmsg = g_pNetworkMessages->FindNetworkMessagePartial("SetConVar");
+	NetMessageInfo_t* netmsg = g_pNetworkMessages->FindNetworkMessagePartial("SetConVar");
 	if (!netmsg) return;
 	CNetMessage *msg = netmsg->AllocateMessage();
 	if (!msg) return;
@@ -2209,7 +2209,7 @@ void PlayersApi::SetConVars(std::vector<int> vPlayers, std::vector<FakeConVar> c
 
 void PlayersApi::SetConVar(std::vector<int> vPlayers, const char* name, const char* value)
 {
-	INetworkMessageInternal* netmsg = g_pNetworkMessages->FindNetworkMessagePartial("SetConVar");
+	NetMessageInfo_t* netmsg = g_pNetworkMessages->FindNetworkMessagePartial("SetConVar");
 	if (!netmsg) return;
 	CNetMessage *msg = netmsg->AllocateMessage();
 	if (!msg) return;
@@ -2373,7 +2373,7 @@ const char* Menus::GetLicense()
 
 const char* Menus::GetVersion()
 {
-	return "1.8.7-14197";
+	return "1.8.7-14201";
 }
 
 const char* Menus::GetDate()
