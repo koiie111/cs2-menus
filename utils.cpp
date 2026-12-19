@@ -135,7 +135,7 @@ static uint64 g_utilsFrames = 0, g_utilsMessages = 0, g_utilsConvars = 0;
 static_assert(sizeof(NetMessageInfo_t) == 40, "GameUtils requires the 14201 network descriptor");
 CON_COMMAND_F(utils_status, "GameUtils runtime status (server console only)", FCVAR_GAMEDLL) {
     if (context.GetPlayerSlot().Get() != -1) return;
-    Msg("[GameUtils] version=1.8.7-14201 globals=%d entities=%d events=%d hearing=%d frames=%llu text=%llu convars=%llu\n",
+    Msg("[GameUtils] version=1.8.7-14201-slotguard.1 globals=%d entities=%d events=%d hearing=%d frames=%llu text=%llu convars=%llu\n",
         gpGlobals != nullptr, g_pGameEntitySystem != nullptr, gameeventmanager != nullptr, gu_hearing != nullptr,
         g_utilsFrames, g_utilsMessages, g_utilsConvars);
 }
@@ -803,18 +803,24 @@ void Menus::OnGameServerSteamAPIActivated()
 	m_CallbackValidateAuthTicketResponse.Register(this, &Menus::OnValidateAuthTicketHook);
 }
 
+static bool IsTrackedSlot(int slot)
+{
+	return slot >= 0 && slot < static_cast<int>(sizeof(m_Players) / sizeof(m_Players[0]));
+}
+
 void Menus::Hook_OnClientConnected(CPlayerSlot slot, const char* pszName, uint64 xuid, const char* pszNetworkID, const char* pszAddress, bool bFakePlayer)
 {
-	if(bFakePlayer)
+	if(bFakePlayer && IsTrackedSlot(slot.Get()))
 		m_Players[slot.Get()] = new Player(slot.Get(), true);
 }
 
 bool Menus::Hook_ClientConnect( CPlayerSlot slot, const char *pszName, uint64 xuid, const char *pszNetworkID, bool unk1, CBufferString *pRejectReason )
 {
+	if (!IsTrackedSlot(slot.Get())) return true;
 	Player *pPlayer = new Player(slot.Get());
 	pPlayer->SetUnauthenticatedSteamId(new CSteamID(xuid));
 
-	std::string ip(pszNetworkID);
+	std::string ip(pszNetworkID ? pszNetworkID : "");
 
 	for (size_t i = 0; i < ip.length(); i++)
 	{
@@ -832,7 +838,13 @@ bool Menus::Hook_ClientConnect( CPlayerSlot slot, const char *pszName, uint64 xu
 
 void Menus::Hook_ClientPutInServer( CPlayerSlot slot, char const *pszName, int type, uint64 xuid )
 {
-	m_Players[slot.Get()]->SetInGame(true);
+	// Post hook may run after a disconnect or without a matching connect.
+	const int index = slot.Get();
+	if (!IsTrackedSlot(index)) return;
+	Player* player = m_Players[index];
+	if (!player) return;
+	if (xuid && !player->IsFakeClient() && player->GetUnauthenticatedSteamId64() != xuid) return;
+	player->SetInGame(true);
 }
 
 void Menus::OnValidateAuthTicketHook(ValidateAuthTicketResponse_t *pResponse)
@@ -1080,8 +1092,9 @@ void Menus::StartupServer(const GameSessionConfiguration_t& config, ISource2Worl
 void Menus::OnClientDisconnect( CPlayerSlot slot, ENetworkDisconnectionReason reason, const char *pszName, uint64 xuid, const char *pszNetworkID )
 {
 	int iSlot = slot.Get();
+	if (!IsTrackedSlot(iSlot)) return;
 	g_pMenusCore->ClosePlayerMenu(iSlot);
-	if (iSlot < 0 || iSlot >= 64 || !m_Players[iSlot]) return;
+	if (!m_Players[iSlot]) return;
 	delete m_Players[iSlot];
 	m_Players[iSlot] = nullptr;
 
@@ -2373,7 +2386,7 @@ const char* Menus::GetLicense()
 
 const char* Menus::GetVersion()
 {
-	return "1.8.7-14201";
+	return "1.8.7-14201-slotguard.1";
 }
 
 const char* Menus::GetDate()
